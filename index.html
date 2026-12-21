@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aprendé Chavacano</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--acc:#f59e0b;--ok:#22c55e;--bad:#ef4444;--tx:#f1f5f9;--mut:#94a3b8}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:18px;text-align:center}h1{margin:0;color:var(--acc)}header p{margin:4px;color:var(--mut)}
+nav{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 10px}
+nav button,.btn{background:var(--card);color:var(--tx);border:1px solid #334155;padding:10px 16px;border-radius:8px;cursor:pointer;font-size:15px}
+nav button.on,.btn.primary{background:var(--acc);color:#000;border-color:var(--acc);font-weight:600}
+main{max-width:640px;margin:18px auto;padding:0 14px}
+.card{background:var(--card);border-radius:14px;padding:24px;margin-bottom:14px}
+.flash{min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;text-align:center}
+.flash .big{font-size:34px;font-weight:700}.flash .sm{color:var(--mut);margin-top:8px}
+select{background:var(--card);color:var(--tx);border:1px solid #334155;padding:9px;border-radius:8px;font-size:15px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.opt{display:block;width:100%;text-align:left;margin:8px 0}
+.opt.right{background:var(--ok);color:#000}.opt.wrong{background:var(--bad)}
+table{width:100%;border-collapse:collapse}td{padding:9px;border-bottom:1px solid #334155}td:first-child{color:var(--acc);font-weight:600}
+.mut{color:var(--mut);font-size:14px}
+</style></head><body>
+<header><h1>Aprendé Chavacano</h1><p>Zamboanga Chavacano, a Spanish-based creole of the Philippines</p></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<script>
+const DATA={
+"Greetings":[["Buenos días","Good morning"],["Buenos tardes","Good afternoon / evening"],["Buenos noches","Good night"],["Hola","Hello"],["Que tal tu?","How are you?"],["Gracias","Thank you"],["Adiós","Goodbye"],["Por favor","Please"]],
+"Numbers":[["uno","1"],["dos","2"],["tres","3"],["cuatro","4"],["cinco","5"],["seis","6"],["siete","7"],["ocho","8"],["nueve","9"],["diez","10"],["veinte","20"],["treinta","30"],["cuarenta","40"],["cincuenta","50"]],
+"Family":[["familia","family"],["nana / mama","mother"],["tata / papa","father"],["hermana","sister"],["hermano","brother"],["hija","daughter"],["abuela","grandmother"],["abuelo","grandfather"],["amigo / amiga","friend"]],
+"Food & Home":[["comida","food"],["agua","water"],["leche","milk"],["pan","bread"],["arroz","rice"],["pescao","fish"],["casa","house"],["cocina","kitchen"],["escuela","school"],["iglesia","church"]],
+"Everyday":[["dinero","money"],["trabajo","work / job"],["dia","day"],["noche","night"],["gente","people"],["caballo","horse"],["fuego","fire"],["gato","cat"],["corazon","heart"],["muher","woman"]]
+};
+const ALL=Object.entries(DATA).flatMap(([c,l])=>l.map(([a,b])=>({c,a,b})));
+const TABS=["Flashcards","Quiz","Phrasebook"];let tab=0;
+const st=JSON.parse(localStorage.getItem("chv")||'{"best":0}');
+const $=id=>document.getElementById(id),main=$("main");
+function nav(){$("nav").innerHTML=TABS.map((t,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};nav();render()">${t}</button>`).join("")}
+const catSel=()=>`<select id="cat" onchange="render()">`+["All",...Object.keys(DATA)].map(c=>`<option ${c==window.cat?'selected':''}>${c}</option>`).join("")+`</select>`;
+const pool=()=>{window.cat=($("cat")||{}).value||window.cat||"All";return window.cat=="All"?ALL:ALL.filter(x=>x.c==window.cat)};
+let fi=0,flip=false,dir=0,order=[];
+function speak(t){try{const u=new SpeechSynthesisUtterance(t.split(" / ")[0]);u.lang="es-ES";speechSynthesis.speak(u)}catch(e){}}
+function flash(){const p=pool();if(!order.length||order.length!=p.length){order=p.map((_,i)=>i).sort(()=>Math.random()-.5);fi=0}
+ const w=p[order[fi%p.length]],f=dir?w.b:w.a,k=dir?w.a:w.b;
+ main.innerHTML=`<div class="row" style="margin:0 0 12px">${catSel()}<button class="btn" onclick="dir=1-dir;flip=false;render()">${dir?'English → Chavacano':'Chavacano → English'}</button></div>
+ <div class="card flash" onclick="flip=!flip;render()"><div class="big">${flip?k:f}</div><div class="sm">${flip?'':'Tap to reveal'} (${fi%p.length+1}/${p.length})</div></div>
+ <div class="row"><button class="btn" onclick="speak('${w.a.replace(/'/g,"\\'")}')">🔊 Hear it</button><button class="btn primary" onclick="fi++;flip=false;render()">Next →</button></div>`}
+let q=null,score=0,total=0;
+function newQ(){const p=pool(),w=p[Math.random()*p.length|0],toEn=Math.random()<.5;
+ let opts=[w];while(opts.length<Math.min(4,ALL.length)){const o=ALL[Math.random()*ALL.length|0];if(!opts.includes(o)&&o.b!=w.b)opts.push(o)}
+ q={w,toEn,opts:opts.sort(()=>Math.random()-.5),done:false}}
+function quiz(){if(!q)newQ();
+ main.innerHTML=`<div class="row" style="margin:0 0 12px">${catSel()}</div><div class="card"><div class="mut">Score ${score}/${total} · Best ${st.best}</div>
+ <h2>${q.toEn?q.w.a:q.w.b}</h2><div class="mut">${q.toEn?'What does this mean?':'How do you say this in Chavacano?'}</div>
+ ${q.opts.map((o,i)=>`<button class="btn opt" id="o${i}" onclick="ans(${i})">${q.toEn?o.b:o.a}</button>`).join("")}
+ <div class="row"><button class="btn primary" onclick="q=null;render()">Next question</button></div></div>`}
+function ans(i){if(q.done)return;q.done=true;total++;const ok=q.opts[i]===q.w;
+ if(ok){score++;if(score>st.best){st.best=score;localStorage.setItem("chv",JSON.stringify(st))}}else score=0;
+ $("o"+i).classList.add(ok?"right":"wrong");q.opts.forEach((o,j)=>{if(o===q.w)$("o"+j).classList.add("right")})}
+function book(){main.innerHTML=Object.entries(DATA).map(([c,l])=>`<div class="card"><h3>${c}</h3><table>${l.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table></div>`).join("")+
+ `<p class="mut">Tip: Chavacano words mostly look Spanish, but grammar is closer to Philippine languages. Spelling varies between speakers.</p>`}
+function render(){[flash,quiz,book][tab]()}
+nav();render();
+</script></body></html>
